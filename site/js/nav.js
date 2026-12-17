@@ -25,7 +25,7 @@
         {"id": "12", "file": "12_principles.html", "label": "Principles", "title": "JR12"},
         {"id": "13", "file": "13_patience.html", "label": "Patience", "title": "JR13"},
         {"id": "14", "file": "14_page_14.html", "label": "Page 14", "title": "JR14"},
-        {"id": "15", "file": "15_page_15.html", "label": "Page 15", "title": "JR15"},
+        {"id": "15", "file": "15_time_table.html", "label": "TIME TABLE", "title": "JR15"},
         {"id": "16", "file": "16_page_16.html", "label": "Page 16", "title": "JR16"}
     ];
     // PAGES-END
