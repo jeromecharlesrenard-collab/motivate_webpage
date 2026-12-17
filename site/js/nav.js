@@ -13,7 +13,7 @@
         {"id": "0", "file": "index.html", "label": "Home", "title": "MOTIVATE HOME"},
         {"id": "1", "file": "01_key_points.html", "label": "Key Points", "title": "MOTIVATE"},
         {"id": "2", "file": "02_marathon.html", "label": "Marathon", "title": "JR2"},
-        {"id": "3", "file": "03_hope.html", "label": "Hope", "title": "JR3"},
+        {"id": "3", "file": "03_last_chance.html", "label": "LAST CHANCE", "title": "JR3"},
         {"id": "4", "file": "04_stops.html", "label": "Stops", "title": "JR4"},
         {"id": "5", "file": "05_thinking.html", "label": "Thinking", "title": "JR5"},
         {"id": "6", "file": "06_page_6.html", "label": "Page 6", "title": "JR6"},
