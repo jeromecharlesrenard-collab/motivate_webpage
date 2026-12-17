@@ -69,7 +69,7 @@
         </ul>
         <h3>Lines (20 max)</h3>
         <ul>
-            <li>Each line: text, font, font size, font type (Normal, Bold, Italic, Bold Italic), font color, and spacing after.</li>
+            <li>Each Text line: text, font, font size, font type (Normal, Bold, Italic, Bold Italic), font color, and spacing after.</li>
             <li><strong>Line Text</strong> grows downward while selected, so the whole text can be read and edited; it goes back to one line when you click elsewhere. Enter adds no line break (use <strong>&lt;br&gt;</strong>).</li>
             <li><strong>+</strong> adds a line below (copying its style), <strong>x</strong> deletes the line, <strong>ADD LINE</strong> adds one at the end. Empty lines are skipped.</li>
         </ul>
@@ -79,6 +79,14 @@
             <li><strong>&amp;nbsp;</strong> is a space that never disappears and never lets the line wrap at that point.</li>
             <li>A line with only <strong>&amp;nbsp;</strong> (or only <strong>&lt;br&gt;</strong>) is a blank spacer line.</li>
             <li>Other tags kept: <strong>&lt;strong&gt;</strong>bold<strong>&lt;/strong&gt;</strong>, <strong>&lt;em&gt;</strong>italic<strong>&lt;/em&gt;</strong>, <strong>&lt;u&gt;</strong>underline<strong>&lt;/u&gt;</strong>.</li>
+        </ul>
+        <h3>Image Lines</h3>
+        <ul>
+            <li><strong>Type</strong> column: Text (default) or <strong>Image</strong>. An Image line holds 1 to 4 pictures (JPG, PNG, GIF, WEBP). Changing the Type of a filled line removes its text or pictures.</li>
+            <li><strong>CHOOSE IMAGE / ADD IMAGE:</strong> picks one or more pictures on this PC. A copy is saved in site\img. Large photos are shrunk to 1920 pixels, and their hidden data (camera, GPS location) is removed, because the website is public.</li>
+            <li><strong>Layout:</strong> Horizontal (side by side; they wrap on a narrow window) or Vertical (stacked). The pictures follow the page's Horizontal Align; Spacing After works as on a Text line.</li>
+            <li><strong>Width:</strong> each picture's width in rem (never wider than the window). <strong>Link:</strong> No link, or a page that opens when the picture is clicked.</li>
+            <li><strong>x</strong> next to a picture removes it from the line. The file stays in site\img, so other pages that use it keep working.</li>
         </ul>
         <h3>Buttons</h3>
         <ul>

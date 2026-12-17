@@ -20,3 +20,6 @@ assets/archives/*.html
 ~$*
 Thumbs.db
 desktop.ini
+
+# Private notes, never uploaded
+assets/GITHUB Info.docx

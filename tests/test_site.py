@@ -1,5 +1,7 @@
 """Checks on the multi-page site and the launcher logic (no browser is opened)."""
 
+import base64
+import io
 import json
 import os
 from html.parser import HTMLParser
@@ -7,7 +9,9 @@ from pathlib import Path
 
 import pytest
 
-from app import info_page, launcher, page_builder
+from PIL import Image
+
+from app import images, info_page, launcher, page_builder
 
 SITE = launcher.SITE_DIR
 NAV_PAGES = [(p["id"], p["file"]) for p in page_builder.read_pages(SITE)]
@@ -245,6 +249,81 @@ def test_insert_rejects_out_of_range_number(tmp_path: Path) -> None:
     site = make_site(tmp_path)
     with pytest.raises(ValueError, match="between 1 and 4"):
         page_builder.insert_page(site, spec(number=9))
+
+
+# ------------------------------------------------------------ image lines ----
+
+def image_line(**kw) -> dict:
+    return {"kind": "image", "layout": "Horizontal", "space_after": 1,
+            "images": [{"src": "img/chart.jpg", "width": 12, "link": "02_beta.html"},
+                       {"src": "img/photo.png", "width": 8.5}]} | kw
+
+
+def test_image_line_renders_and_round_trips() -> None:
+    page = spec(lines=[{"text": "TOP"}, image_line(), image_line(layout="Vertical", images=[{"src": "img/a.gif"}])],
+                h_align="Left")
+    html = page_builder.render_page(page, "JR2")
+    assert '<div class="line-2 img-line horizontal">' in html
+    assert '<a class="img-link" href="02_beta.html"><img src="img/chart.jpg" alt="" style="width: 12rem;"></a>' in html
+    assert '<img src="img/photo.png" alt="" style="width: 8.5rem;">' in html
+    assert ".page .line-3 { margin-bottom: 1rem; align-items: flex-start; }" in html
+    assert page_builder.page_spec_from_html(html, 2, "New Page") == page
+
+
+@pytest.mark.parametrize("line, message", [
+    (image_line(images=[{"src": "img/x.jpg"}] * 5), "4 pictures max"),
+    (image_line(images=[{"src": "../secret.jpg"}]), "missing"),
+    (image_line(images=[{"src": "img/x.jpg", "link": "javascript:x"}]), "link must be a page"),
+    (image_line(images=[{"src": "img/x.jpg", "width": 500}]), "width"),
+    (image_line(layout="Grid"), "layout"),
+    (image_line(images=[]), "at least one line"),
+])
+def test_image_line_validation(line: dict, message: str) -> None:
+    with pytest.raises(ValueError, match=message):
+        spec(lines=[line])
+
+
+def test_insert_updates_image_links_of_the_new_page(tmp_path: Path) -> None:
+    site = make_site(tmp_path)
+    page_builder.insert_page(site, spec(number=1, lines=[image_line()]))
+    assert 'href="03_beta.html"' in (site / "01_new_page.html").read_text(encoding="utf-8")
+
+
+def picture(fmt: str = "JPEG", size: tuple[int, int] = (3000, 1500)) -> str:
+    """A picture as a data URL; JPEGs carry EXIF metadata (camera make)."""
+    img = Image.new("RGB", size, (0, 112, 192))
+    out = io.BytesIO()
+    if fmt == "JPEG":
+        exif = Image.Exif()
+        exif[0x010F] = "Phone camera"
+        img.save(out, fmt, exif=exif)
+    else:
+        img.save(out, fmt)
+    return "data:image/x;base64," + base64.b64encode(out.getvalue()).decode()
+
+
+def test_image_upload_shrinks_strips_and_reuses(tmp_path: Path) -> None:
+    site = tmp_path / "site"
+    site.mkdir()
+    saved = images.save_upload(site, "My Chart (1).JPG", picture())
+    assert saved == {"src": "img/my_chart_1.jpg", "width": 1920, "height": 960}
+    with Image.open(site / saved["src"]) as img:
+        assert not img.getexif()
+    assert images.save_upload(site, "My Chart (1).JPG", picture())["src"] == "img/my_chart_1.jpg"
+    other = images.save_upload(site, "My Chart (1).png", picture("PNG", (50, 40)))
+    assert other["src"] == "img/my_chart_1.png"
+    different = images.save_upload(site, "my chart 1.jpg", picture(size=(100, 100)))
+    assert different["src"] == "img/my_chart_1_2.jpg"
+
+
+@pytest.mark.parametrize("data, message", [
+    ("data:text/plain;base64,aGVsbG8=", "not a picture"),
+    ("not base64 !!", "could not be read"),
+    ("", "empty"),
+])
+def test_image_upload_rejects_bad_files(tmp_path: Path, data: str, message: str) -> None:
+    with pytest.raises(ValueError, match=message):
+        images.save_upload(tmp_path, "x.jpg", data)
 
 
 # ------------------------------------------------------------ info page ----
