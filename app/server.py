@@ -1,6 +1,7 @@
 """Local web server for MOTIVATE: serves site/ and the page builder API.
 
-API: GET /api/ping, GET /api/page?n=N, POST /api/preview, /api/create, /api/update, /api/shutdown.
+API: GET /api/ping, GET /api/page?n=N, POST /api/preview, /api/create, /api/update, /api/image,
+/api/shutdown.
 Listens on 127.0.0.1 only. The server stops by itself after `idle_minutes`
 without any request (open pages ping it every minute).
 """
@@ -17,12 +18,13 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from app import github_sync, info_page, page_builder
+from app import github_sync, images, info_page, page_builder
 
 log = logging.getLogger(__name__)
 
 MAX_BODY = 1_000_000
-API_VERSION = 4          # bump when the API changes; the launcher replaces an older server
+MAX_IMAGE_BODY = images.MAX_UPLOAD * 4 // 3 + 10_000   # base64 picture + JSON
+API_VERSION = 5          # bump when the API changes; the launcher replaces an older server
 
 
 def refresh_info(project_dir: Path, auto_upload: bool) -> None:
@@ -125,7 +127,7 @@ class Handler(SimpleHTTPRequestHandler):
             self._send_json(200, {"ok": True})
             threading.Thread(target=self.server.shutdown, daemon=True).start()
             return
-        if route not in ("/api/preview", "/api/create", "/api/update"):
+        if route not in ("/api/preview", "/api/create", "/api/update", "/api/image"):
             self._send_json(404, {"ok": False, "error": "Unknown action"})
             return
         if not self._local_request() or self.headers.get("Content-Type", "").split(";")[0] != "application/json":
@@ -133,8 +135,11 @@ class Handler(SimpleHTTPRequestHandler):
             self._send_json(403, {"ok": False, "error": "Request refused"})
             return
         length = int(self.headers.get("Content-Length") or 0)
-        if not 0 < length <= MAX_BODY:
+        if not 0 < length <= (MAX_IMAGE_BODY if route == "/api/image" else MAX_BODY):
             self._send_json(400, {"ok": False, "error": "Empty or too large request"})
+            return
+        if route == "/api/image":
+            self._save_image(length)
             return
         try:
             spec = page_builder.PageSpec.from_dict(json.loads(self.rfile.read(length)))
@@ -161,6 +166,23 @@ class Handler(SimpleHTTPRequestHandler):
             self._send_json(500, {"ok": False, "error": "Unexpected error - see logs\\app.log"})
             return
         self._send_json(200, {"ok": True, "file": path.name, "upload": upload})
+
+    def _save_image(self, length: int) -> None:
+        """POST /api/image {name, data}: picture saved into site/img/ (uploaded with the next CREATE / SAVE)."""
+        try:
+            data = json.loads(self.rfile.read(length))
+            name = str(data.get("name") or "image")
+            with self.server.write_lock:
+                saved = images.save_upload(self.server.site_dir, name, str(data.get("data") or ""))
+        except ValueError as exc:
+            self._send_json(400, {"ok": False, "error": str(exc)})
+            return
+        except Exception:  # noqa: BLE001 - report to the page, details in the log
+            log.exception("Saving picture failed")
+            self._send_json(500, {"ok": False, "error": "Unexpected error - see logs\\app.log"})
+            return
+        log.info("User action: add picture %r -> %s", name, saved["src"])
+        self._send_json(200, {"ok": True, **saved})
 
 
 def running_version(port: int) -> int | None:

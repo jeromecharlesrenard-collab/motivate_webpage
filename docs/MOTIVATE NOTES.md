@@ -92,6 +92,16 @@ shortcut, help docx, CLAUDE.md, and session history.
 
 
 
+##### 20261217 Update
+
+
+
+1\. Page builder: Image lines. Type column Text / Image; an Image line holds 1 - 4 pictures (JPG, PNG, GIF, WEBP), side by side (Horizontal) or stacked (Vertical), each with a width and an optional link to a page.
+
+2\. Pictures are saved in site\img (shrunk to 1920 pixels, location data removed) and stay there when removed from a page.
+
+
+
 ##### Next Update
 
 endfile

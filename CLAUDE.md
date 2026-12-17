@@ -15,10 +15,12 @@ motivate_webpage\
   main.py                  entry point: logging, config, starts server, opens site\<start_page>
   app\launcher.py          config, EDT logging, error dialogs, open-in-browser / server start
   app\server.py            local HTTP server: serves site\; GET /api/ping, /api/page?n=N;
-                           POST /api/preview, /api/create, /api/update, /api/shutdown
+                           POST /api/preview, /api/create, /api/update, /api/image, /api/shutdown
   app\github_sync.py       git add/commit/push after every builder CREATE / SAVE and info page rebuild (auto_upload)
   app\info_page.py         builds site\info.html from assets\MOTIVATE_info_page.docx (stdlib zip/XML) into
                            app\info_template.html; rebuilt when the docx is newer (launcher start, GET /info.html)
+  app\images.py            Image line pictures: checks jpg/png/gif/webp with Pillow, shrinks to 1920 px,
+                           strips EXIF/GPS, saves into site\img\ (same picture reused, never deleted)
   app\page_builder.py      builder logic: validate spec, render page, insert + renumber,
                            load existing page (parses original style-x and builder line-N pages), edit, backup
   site\                    THE WEBPAGE (multi-page version)
@@ -30,6 +32,7 @@ motivate_webpage\
     01_key_points.html ... 12_principles.html   one file per original page
     13_patience.html       developed from page 2 line "BE PATIENT - FOCUSED AND DISCIPLINED"
     14_page_14 .. 16_page_16.html   placeholders (marked <!-- placeholder -->)
+    img\                   pictures used by Image lines (kept when removed from a page)
     css\motivate.css       shared look (fonts, colors, menu, page indicator, arrows, A / I buttons)
     js\nav.js              shared navigation; PAGES list (PAGES-BEGIN/END, one JSON object per
                            line) = single source of truth, rewritten by the page builder
@@ -54,7 +57,7 @@ motivate_webpage\
 - Test: `.venv\Scripts\python.exe -m pytest` (ask JR before running)
 
 ## Dependencies (requirements.txt, pinned)
-- tzdata (America/New_York on Windows); pytest (tests); Pillow (icon generation)
+- tzdata (America/New_York on Windows); Pillow (Image line pictures, icon generation); pytest (tests)
 
 ## Config (config.json)
 - `log_level`: INFO | DEBUG
@@ -71,6 +74,9 @@ motivate_webpage\
 - Editing: builder "Edit Existing Page" mode (or builder.html?edit=N) loads the page into the form;
   SAVE re-renders it in builder format (line-N classes, margin-bottom spacing); number and tab title kept,
   a new name renames the file and updates links. Original sub-section `gap` becomes each line's spacing after.
+- Image lines (builder Type = Image): 1-4 pictures, Horizontal (side by side) or Vertical (stacked), each with
+  width (rem) and optional link (page file name, so renumbering updates it). Rendered as
+  `<div class="line-N img-line horizontal|vertical">` with `<img src="img/x.jpg" alt="" style="width: Nrem;">`.
 - Line text keeps <strong> <b> <em> <i> <u> <br> <a href="NN_x.html"> and entities (&nbsp; &bull;);
   everything else is escaped (clean_text / editable_text). Max 20 lines per page.
 - Builder units are rem; fonts, font types, and alignments are whitelisted in app\page_builder.py.

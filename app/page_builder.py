@@ -6,6 +6,9 @@ No UI here. The browser form (site/builder.html) talks to the local server
 Line text is stored as typed, with a few inline tags and entities kept as HTML:
 <strong> <b> <em> <i> <u> <br> <a href="NN_page.html"> and entities such as &nbsp; &bull;.
 Everything else is escaped.
+
+An Image line holds 1 to 4 pictures from site/img/ (app/images.py saves them), side by side
+(Horizontal) or stacked (Vertical); each picture has a width in rem and an optional link to a page.
 """
 
 from __future__ import annotations
@@ -15,17 +18,22 @@ import json
 import logging
 import re
 import zipfile
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
+
+from app.images import SRC as IMAGE_SRC
 
 log = logging.getLogger(__name__)
 
 EDT = ZoneInfo("America/New_York")
 MAX_LINES = 20
 MAX_TEXT = 500
+MAX_IMAGES = 4                 # per Image line
+LAYOUTS = ("Horizontal", "Vertical")
+LINK = re.compile(r"[\w.-]+\.html")
 PREVIEW_FILE = "_preview.html"
 
 FONTS: dict[str, str] = {
@@ -73,7 +81,10 @@ CLASS_RULE = re.compile(r"\.page\s+\.([\w-]+)\s*\{([^}]*)\}")
 PAGE_RULE = re.compile(r"\.page\s*\{([^}]*)\}")
 MAIN_BLOCK = re.compile(r'<main class="page">(.*?)</main>', re.S)
 SUB_SECTION = re.compile(r'<div class="sub-section"(?:\s+style="([^"]*)")?\s*>')
-LINE_DIV = re.compile(r'<div class="([\w-]+)">(.*?)</div>', re.S)
+LINE_DIV = re.compile(r'<div class="([\w -]+)">(.*?)</div>', re.S)
+IMAGE_ITEM = re.compile(
+    r'(?:<a [^>]*?href="([\w.-]+\.html)"[^>]*>\s*)?<img [^>]*?src="([^"]+)"[^>]*?style="width: ([\d.]+)rem;"[^>]*>'
+)
 
 
 # ---------------------------------------------------------- line text ----
@@ -140,8 +151,27 @@ def _choice(data: dict[str, Any], key: str, options: dict[str, Any], default: st
 
 
 @dataclass
+class ImageSpec:
+    """One picture of an Image line."""
+
+    src: str                    # img/name.jpg
+    width: float = 20.0         # rem
+    link: str = ""              # page file opened on click, e.g. 13_patience.html
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any], n: int, k: int) -> ImageSpec:
+        src = str(data.get("src") or "")
+        if not IMAGE_SRC.fullmatch(src):
+            raise ValueError(f"Line {n}: picture {k} is missing - choose it again")
+        link = str(data.get("link") or "")
+        if link and not LINK.fullmatch(link):
+            raise ValueError(f"Line {n}: picture {k} link must be a page")
+        return cls(src=src, width=_number(data, "width", 20, 1, 100, f"Line {n}: picture {k} width"), link=link)
+
+
+@dataclass
 class LineSpec:
-    """One line of text on the page."""
+    """One line of the page: text, or 1 - 4 pictures (kind 'image')."""
 
     text: str
     font: str = "Arial Black"
@@ -149,9 +179,28 @@ class LineSpec:
     font_type: str = "Normal"
     color: str = "#083a5e"
     space_after: float = 0.5    # rem
+    kind: str = "text"          # text | image
+    layout: str = "Horizontal"  # image lines: Horizontal (side by side) | Vertical (stacked)
+    images: list[ImageSpec] = field(default_factory=list)
+
+    @property
+    def empty(self) -> bool:
+        return not (self.images if self.kind == "image" else self.text)
 
     @classmethod
     def from_dict(cls, data: dict[str, Any], n: int) -> LineSpec:
+        if data.get("kind") == "image":
+            raw = data.get("images") or []
+            if len(raw) > MAX_IMAGES:
+                raise ValueError(f"Line {n}: {MAX_IMAGES} pictures max")
+            layout = str(data.get("layout") or "Horizontal")
+            if layout not in LAYOUTS:
+                raise ValueError(f"Line {n}: layout must be Horizontal or Vertical")
+            return cls(
+                text="", kind="image", layout=layout,
+                images=[ImageSpec.from_dict(d, n, k + 1) for k, d in enumerate(raw)],
+                space_after=_number(data, "space_after", 0.5, 0, 20, f"Line {n}: spacing after"),
+            )
         color = str(data.get("color") or "#083a5e")
         if not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
             raise ValueError(f"Line {n}: color must look like #083a5e")
@@ -195,9 +244,9 @@ class PageSpec:
         if len(raw_lines) > MAX_LINES:
             raise ValueError(f"A page has at most {MAX_LINES} lines")
         lines = [LineSpec.from_dict(d, i + 1) for i, d in enumerate(raw_lines)]
-        lines = [ln for ln in lines if ln.text]
+        lines = [ln for ln in lines if not ln.empty]
         if not lines:
-            raise ValueError("Enter text on at least one line")
+            raise ValueError("Enter text or add a picture on at least one line")
         return cls(
             number=number,
             name=name,
@@ -213,7 +262,7 @@ class PageSpec:
             "number": self.number, "name": self.name,
             "h_align": self.h_align, "h_indent": self.h_indent,
             "v_align": self.v_align, "v_indent": self.v_indent,
-            "lines": [ln.__dict__ for ln in self.lines],
+            "lines": [asdict(ln) for ln in self.lines],
         }
 
 
@@ -251,6 +300,17 @@ def render_page(spec: PageSpec, title: str, data_page: str | None = None) -> str
     ]
     body = []
     for i, ln in enumerate(spec.lines, 1):
+        if ln.kind == "image":
+            align = f" align-items: {flex};" if ln.layout == "Vertical" else ""
+            styles.append(f"        .page .line-{i} {{ margin-bottom: {ln.space_after:g}rem;{align} }}")
+            body.append(f'            <div class="line-{i} img-line {ln.layout.lower()}">')
+            for im in ln.images:
+                tag = f'<img src="{im.src}" alt="" style="width: {im.width:g}rem;">'
+                if im.link:
+                    tag = f'<a class="img-link" href="{im.link}">{tag}</a>'
+                body.append(f"                {tag}")
+            body.append("            </div>")
+            continue
         weight, style = FONT_TYPES[ln.font_type]
         styles.append(
             f"        .page .line-{i} {{ font-size: {ln.size:g}rem; font-family: {_css_font(ln.font)}; "
@@ -352,6 +412,18 @@ def _line_from_css(text: str, rule: dict[str, str], gap: float) -> LineSpec:
     )
 
 
+def _image_line(classes: str, inner: str, rule: dict[str, str], gap: float) -> LineSpec:
+    """An Image line div (class "line-N img-line horizontal") -> LineSpec."""
+    return LineSpec(
+        text="",
+        kind="image",
+        layout="Vertical" if "vertical" in classes.split() else "Horizontal",
+        images=[ImageSpec(src=src, width=float(width), link=link or "")
+                for link, src, width in IMAGE_ITEM.findall(inner)],
+        space_after=_rem(rule["margin-bottom"]) if "margin-bottom" in rule else gap,
+    )
+
+
 def page_spec_from_html(text: str, number: int, name: str) -> PageSpec:
     """Read a page file (original or builder-made) back into a PageSpec."""
     style = STYLE_BLOCK.search(text)
@@ -375,11 +447,15 @@ def page_spec_from_html(text: str, number: int, name: str) -> PageSpec:
     justify = page.get("justify-content", "center")
     v_align = "Top" if "start" in justify else ("Bottom" if "end" in justify else "Middle")
 
-    lines = [
-        _line_from_css(editable_text(inner), rules.get(cls, {}), gap)
-        for cls, inner in LINE_DIV.findall(body)
-        if cls != "sub-section"
-    ]
+    lines = []
+    for classes, inner in LINE_DIV.findall(body):
+        cls = classes.split()[0]
+        if cls == "sub-section":
+            continue
+        if "img-line" in classes.split():
+            lines.append(_image_line(classes, inner, rules.get(cls, {}), gap))
+        else:
+            lines.append(_line_from_css(editable_text(inner), rules.get(cls, {}), gap))
     return PageSpec(
         number=number,
         name=name,
@@ -513,10 +589,10 @@ def insert_page(site_dir: Path, spec: PageSpec, backup_dir: Path | None = None) 
             text = re.sub(rf"(<!-- =+ PAGE {new} - )PAGE {old}\b", rf"\g<1>PAGE {new}", text, count=1)
         path.write_text(text, encoding="utf-8", newline="\n")
 
-    _rewrite_links(site_dir, renames)
-
+    # The new page is written first so its links to renumbered pages are updated too.
     target = site_dir / new_entry["file"]
     target.write_text(render_page(spec, new_entry["title"]), encoding="utf-8", newline="\n")
+    _rewrite_links(site_dir, renames)
     write_pages(site_dir, new_list)
     log.info("Created page %s %r as %s; renumbered %d page(s)", k, spec.name, target.name, len(shifted))
     return target

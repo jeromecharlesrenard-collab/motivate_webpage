@@ -126,6 +126,18 @@ Session ID: 6f5aa24e-4d19-443e-96a9-19f052c264c5 (transcript: `docs\sessions\202
   (JR had renamed the previous one to MOTIVATE_info_page_old.docx).
 - Tests added (not run): info.html matches the docx, mapping, rebuild only when newer.
 
+**Follow-up 12 - images on a page (2026-12-17)**
+- Decisions (JR): Image line type in the builder; 1-4 pictures per line, layout Horizontal (side by side) or
+  Vertical (stacked); optional link to a page per picture; pictures removed from a page stay in site\img.
+- Built: app\images.py (POST /api/image: Pillow check, upright, max 1920 px, EXIF/GPS removed, saved in
+  site\img, same picture reused); page_builder Image lines (render, load back, validation); builder Type column
+  (Text / Image), CHOOSE / ADD IMAGE, width, link, remove; motivate.css .img-line rules; server API_VERSION 5.
+- Fix: a new page's links to pages that move up on insert are now updated (text links had the same issue).
+- Pillow moved to runtime requirements; info docx + info.html: new "Image Lines" section.
+- Tests added (not run): image line render / round trip / validation, link update on insert, upload processing.
+- Files: app\images.py, app\page_builder.py, app\server.py, site\builder.html, site\css\motivate.css,
+  tests\test_site.py, requirements.txt, assets\MOTIVATE_info_page.docx, site\info.html, CLAUDE.md, NOTES.
+
 **Open items**
 - Tests and shortcut launch: awaiting JR's authorization
 - Possible spelling fixes in original text (LOOSER, SUNK CURSE, wishfull, trimmming, shotting, lossing) - not changed
