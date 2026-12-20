@@ -146,6 +146,9 @@ Session ID: 6f5aa24e-4d19-443e-96a9-19f052c264c5 (transcript: `docs\sessions\202
 - Decision (JR): concurrency cancel-in-progress false (a new publish waits instead of colliding); actions updated
   to Node 24 versions: checkout v7, configure-pages v6, upload-pages-artifact v5, deploy-pages v5.
 - Files: .github\workflows\pages.yml, docs\SESSION_HISTORY.md.
+- Added MOTIVATE WEB.lnk (icon M_green.ico; MOTIVATE LOCAL.lnk keeps M_blue.ico): explorer.exe opens
+  https://jeromecharlesrenard-collab.github.io/motivate_webpage/index.html in the default browser.
+  *.lnk files are git-ignored (not on GitHub). CLAUDE.md folder list updated (both shortcuts).
 
 **Open items**
 - Tests and shortcut launch: awaiting JR's authorization

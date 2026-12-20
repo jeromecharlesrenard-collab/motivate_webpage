@@ -11,7 +11,8 @@ The black "I" circle (bottom right) opens site\info.html, the info page.
 motivate_webpage\
   README.md, .gitignore    GitHub: github.com/jeromecharlesrenard-collab/motivate_webpage (public)
   .github\workflows\pages.yml   publishes site\ to https://jeromecharlesrenard-collab.github.io/motivate_webpage/
-  MOTIVATE.lnk             shortcut -> .venv\Scripts\pythonw.exe main.py
+  MOTIVATE LOCAL.lnk       shortcut -> .venv\Scripts\pythonw.exe main.py (local server, builder works)
+  MOTIVATE WEB.lnk         shortcut -> explorer.exe <GitHub Pages index.html> (default browser, no builder)
   main.py                  entry point: logging, config, starts server, opens site\<start_page>
   app\launcher.py          config, EDT logging, error dialogs, open-in-browser / server start
   app\server.py            local HTTP server: serves site\; GET /api/ping, /api/page?n=N;
