@@ -1,7 +1,8 @@
 """Page builder logic: render, insert, load, and edit MOTIVATE pages.
 
 No UI here. The browser form (site/builder.html) talks to the local server
-(app/server.py), which calls load_page() / write_preview() / insert_page() / update_page().
+(app/server.py), which calls load_page() / write_preview() / insert_page() / update_page() /
+reorder_pages() (new order, delete pages).
 
 Line text is stored as typed, with a few inline tags and entities kept as HTML:
 <strong> <b> <em> <i> <u> <br> <a href="NN_page.html"> and entities such as &nbsp; &bull;.
@@ -520,15 +521,65 @@ def backup_site(site_dir: Path, backup_dir: Path) -> Path:
     return target
 
 
-def _rewrite_links(site_dir: Path, renames: dict[str, str]) -> None:
-    """Point every href="old.html" in every page at its new file name."""
-    if not renames:
+def _rewrite_links(site_dir: Path, renames: dict[str, str], removed: set[str] | None = None) -> None:
+    """Point every href="old.html" in every page at its new file name.
+
+    Links to a removed (deleted) page are taken out; their text or picture stays.
+    """
+    if not renames and not removed:
         return
+    dead = (re.compile(r'<a\b[^>]*?\shref="(?:' + "|".join(map(re.escape, sorted(removed))) + r')"[^>]*>(.*?)</a>', re.S)
+            if removed else None)
     for path in site_dir.glob("*.html"):
         text = path.read_text(encoding="utf-8")
-        updated = HREF.sub(lambda m: 'href="' + renames.get(m.group(1), m.group(1)), text)
+        updated = dead.sub(r"\1", text) if dead else text
+        updated = HREF.sub(lambda m: 'href="' + renames.get(m.group(1), m.group(1)), updated)
         if updated != text:
             path.write_text(updated, encoding="utf-8", newline="\n")
+
+
+# ----------------------------------------------------------- renumbering ----
+
+def _renumbered(p: dict[str, str], new: int) -> dict[str, str]:
+    """Page-list entry of page p at its new number: file name, 'Page N' name and JRn title follow."""
+    old = int(p["id"])
+    q = dict(p, id=str(new))
+    if re.fullmatch(rf"Page {old}", p["label"], re.I):
+        q["label"] = f"Page {new}"
+    if p["title"] == f"JR{old}":
+        q["title"] = f"JR{new}"
+    q["file"] = page_file(new, q["label"])
+    return q
+
+
+def _move_pages(site_dir: Path, moved: list[tuple[dict[str, str], dict[str, str]]]) -> dict[str, str]:
+    """Rename the moved page files and update their number inside; return {old file: new file}.
+
+    moved = (old entry, new entry) pairs. data-page, page comment, JRn tab title and
+    placeholder text follow the new number.
+    """
+    renames = {p["file"]: q["file"] for p, q in moved}
+    # Two-phase rename so 05_x -> 06_y never overwrites a file not yet moved.
+    temps = {}
+    for old_file in renames:
+        tmp = site_dir / f"~renumber_{old_file}"
+        (site_dir / old_file).rename(tmp)
+        temps[old_file] = tmp
+    for old_file, tmp in temps.items():
+        tmp.rename(site_dir / renames[old_file])
+
+    for p, q in moved:
+        old, new = p["id"], q["id"]
+        path = site_dir / q["file"]
+        text = path.read_text(encoding="utf-8")
+        text = text.replace(f'data-page="{old}"', f'data-page="{new}"', 1)
+        text = re.sub(rf"(<!-- =+ PAGE ){old}( - )", rf"\g<1>{new}\g<2>", text, count=1)
+        text = text.replace(f"<title>JR{old}</title>", f"<title>{html.escape(q['title'])}</title>", 1)
+        if PLACEHOLDER in text:
+            text = text.replace(f">PAGE {old}<", f">PAGE {new}<")
+            text = re.sub(rf"(<!-- =+ PAGE {new} - )PAGE {old}\b", rf"\g<1>PAGE {new}", text, count=1)
+        path.write_text(text, encoding="utf-8", newline="\n")
+    return renames
 
 
 # --------------------------------------------------------------- insert ----
@@ -547,55 +598,80 @@ def insert_page(site_dir: Path, spec: PageSpec, backup_dir: Path | None = None) 
     if backup_dir is not None:
         backup_site(site_dir, backup_dir)
 
-    renames: dict[str, str] = {}
-    shifted: list[tuple[dict[str, str], int, int]] = []
-    new_list = [home]
-    for p in content:
-        old = int(p["id"])
-        if old < k:
-            new_list.append(p)
-            continue
-        new = old + 1
-        q = dict(p, id=str(new))
-        if re.fullmatch(rf"Page {old}", p["label"], re.I):
-            q["label"] = f"Page {new}"
-        if p["title"] == f"JR{old}":
-            q["title"] = f"JR{new}"
-        q["file"] = page_file(new, q["label"])
-        renames[p["file"]] = q["file"]
-        shifted.append((q, old, new))
-        new_list.append(q)
-
+    moved = [(p, _renumbered(p, int(p["id"]) + 1)) for p in content if int(p["id"]) >= k]
+    new_list = [home] + [p for p in content if int(p["id"]) < k] + [q for _, q in moved]
     new_entry = {"id": str(k), "file": page_file(k, spec.name), "label": spec.name, "title": f"JR{k}"}
     new_list.insert(k, new_entry)
-
-    # Two-phase rename so 05_x -> 06_y never overwrites a file not yet moved.
-    temps = {}
-    for old_file in renames:
-        tmp = site_dir / f"~renumber_{old_file}"
-        (site_dir / old_file).rename(tmp)
-        temps[old_file] = tmp
-    for old_file, tmp in temps.items():
-        tmp.rename(site_dir / renames[old_file])
-
-    for q, old, new in shifted:
-        path = site_dir / q["file"]
-        text = path.read_text(encoding="utf-8")
-        text = text.replace(f'data-page="{old}"', f'data-page="{new}"', 1)
-        text = re.sub(rf"(<!-- =+ PAGE ){old}( - )", rf"\g<1>{new}\g<2>", text, count=1)
-        text = text.replace(f"<title>JR{old}</title>", f"<title>{html.escape(q['title'])}</title>", 1)
-        if PLACEHOLDER in text:
-            text = text.replace(f">PAGE {old}<", f">PAGE {new}<")
-            text = re.sub(rf"(<!-- =+ PAGE {new} - )PAGE {old}\b", rf"\g<1>PAGE {new}", text, count=1)
-        path.write_text(text, encoding="utf-8", newline="\n")
+    renames = _move_pages(site_dir, moved)
 
     # The new page is written first so its links to renumbered pages are updated too.
     target = site_dir / new_entry["file"]
     target.write_text(render_page(spec, new_entry["title"]), encoding="utf-8", newline="\n")
     _rewrite_links(site_dir, renames)
     write_pages(site_dir, new_list)
-    log.info("Created page %s %r as %s; renumbered %d page(s)", k, spec.name, target.name, len(shifted))
+    log.info("Created page %s %r as %s; renumbered %d page(s)", k, spec.name, target.name, len(moved))
     return target
+
+
+# --------------------------------------------------------- reorder / delete ----
+
+def reorder_pages(site_dir: Path, order: list[int], delete: list[int] | None = None,
+                  backup_dir: Path | None = None, expected: list[str] | None = None) -> str:
+    """Put the pages in a new order and delete pages; return a short summary.
+
+    order  = current page numbers in their new order (order[0] becomes page 1).
+    delete = current page numbers to delete (their files are removed; the backup keeps them).
+    Every page must be in exactly one of the two lists. expected = the page files the builder
+    showed, in order: refused if the site changed since. Moved pages are renumbered (files,
+    data-page, JRn titles, "Page N" placeholders), links follow them, links to deleted pages
+    are taken out (their text stays), and the menu / home page list (nav.js PAGES) is rewritten.
+    """
+    pages = read_pages(site_dir)
+    home, content = pages[0], pages[1:]
+    if expected is not None and list(expected) != [p["file"] for p in content]:
+        raise ValueError("The pages changed since the builder was opened - reload the builder and try again")
+    try:
+        order = [int(n) for n in order]
+        delete = [int(n) for n in (delete or [])]
+    except (TypeError, ValueError):
+        raise ValueError("Page numbers must be whole numbers") from None
+    current = [int(p["id"]) for p in content]
+    if sorted(order + delete) != current:
+        raise ValueError("Each page must be kept or deleted exactly once")
+    if not order:
+        raise ValueError("At least one page must stay")
+    if not delete and order == current:
+        raise ValueError("Nothing to save: the page order did not change")
+    if backup_dir is not None:
+        backup_site(site_dir, backup_dir)
+
+    by_number = {int(p["id"]): p for p in content}
+    removed = [by_number[n] for n in delete]
+    for p in removed:
+        (site_dir / p["file"]).unlink(missing_ok=True)
+
+    new_list = [home]
+    moved = []
+    for new, old in enumerate(order, 1):
+        p = by_number[old]
+        if new == old:
+            new_list.append(p)
+        else:
+            q = _renumbered(p, new)
+            moved.append((p, q))
+            new_list.append(q)
+    renames = _move_pages(site_dir, moved)
+    _rewrite_links(site_dir, renames, {p["file"] for p in removed})
+    write_pages(site_dir, new_list)
+
+    parts = []
+    if moved:
+        parts.append(f"{len(moved)} page(s) renumbered")
+    if removed:
+        parts.append("deleted " + ", ".join(f"{p['id']} - {p['label']}" for p in removed))
+    summary = "; ".join(parts)
+    log.info("Reordered pages: %s -> %s; %s", current, order, summary)
+    return summary
 
 
 # ----------------------------------------------------------------- edit ----

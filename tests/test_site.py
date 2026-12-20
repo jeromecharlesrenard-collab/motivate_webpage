@@ -251,6 +251,61 @@ def test_insert_rejects_out_of_range_number(tmp_path: Path) -> None:
         page_builder.insert_page(site, spec(number=9))
 
 
+# ------------------------------------------------------- reorder / delete ----
+
+def test_reorder_renumbers_files_titles_links_and_menu(tmp_path: Path) -> None:
+    site = make_site(tmp_path)
+    files = [p["file"] for p in page_builder.read_pages(site)[1:]]
+    summary = page_builder.reorder_pages(site, [3, 1, 2], [], tmp_path / "backups", files)
+    assert summary == "3 page(s) renumbered"
+    assert [(p["id"], p["file"], p["label"], p["title"]) for p in page_builder.read_pages(site)] == [
+        ("0", "index.html", "Home", "MOTIVATE HOME"),
+        ("1", "01_page_1.html", "Page 1", "JR1"),
+        ("2", "02_alpha.html", "Alpha", "JR2"),
+        ("3", "03_beta.html", "Beta", "JR3"),
+    ]
+    assert sorted(p.name for p in site.glob("*.html")) == [
+        "01_page_1.html", "02_alpha.html", "03_beta.html", "index.html"]
+    alpha = (site / "02_alpha.html").read_text(encoding="utf-8")
+    assert 'data-page="2"' in alpha and "<title>JR2</title>" in alpha and 'href="03_beta.html"' in alpha
+    placeholder = (site / "01_page_1.html").read_text(encoding="utf-8")
+    assert 'data-page="1"' in placeholder and ">PAGE 1<" in placeholder and "PAGE 1 - PAGE 1" in placeholder
+    assert len(list((tmp_path / "backups").glob("site_backup_*.zip"))) == 1
+
+
+def test_delete_page_removes_file_and_unlinks_it(tmp_path: Path) -> None:
+    site = make_site(tmp_path)
+    summary = page_builder.reorder_pages(site, [1, 3], [2])
+    assert summary == "1 page(s) renumbered; deleted 2 - Beta"
+    assert [p["file"] for p in page_builder.read_pages(site)] == ["index.html", "01_alpha.html", "02_page_2.html"]
+    assert not (site / "02_beta.html").exists() and not (site / "03_page_3.html").exists()
+    alpha = (site / "01_alpha.html").read_text(encoding="utf-8")
+    assert '<div class="line-1">A</div>' in alpha and "02_beta.html" not in alpha
+    assert ">PAGE 2<" in (site / "02_page_2.html").read_text(encoding="utf-8")
+
+
+def test_delete_last_page_renumbers_nothing(tmp_path: Path) -> None:
+    site = make_site(tmp_path)
+    assert page_builder.reorder_pages(site, [1, 2], [3]) == "deleted 3 - Page 3"
+    assert [p["file"] for p in page_builder.read_pages(site)] == ["index.html", "01_alpha.html", "02_beta.html"]
+
+
+@pytest.mark.parametrize("order, delete, expected, message", [
+    ([1, 2, 3], [], None, "did not change"),
+    ([1, 2], [], None, "exactly once"),
+    ([1, 2, 2], [3], None, "exactly once"),
+    ([], [1, 2, 3], None, "At least one page"),
+    (["x", 2, 3], [], None, "whole numbers"),
+    ([3, 2, 1], [], ["01_alpha.html", "02_beta.html"], "changed since"),
+])
+def test_reorder_validation(tmp_path: Path, order: list, delete: list, expected: list | None, message: str) -> None:
+    site = make_site(tmp_path)
+    with pytest.raises(ValueError, match=message):
+        page_builder.reorder_pages(site, order, delete, tmp_path / "backups", expected)
+    assert not (tmp_path / "backups").exists()            # nothing backed up, nothing changed
+    assert (site / "02_beta.html").exists()
+
+
 # ------------------------------------------------------------ image lines ----
 
 def image_line(**kw) -> dict:

@@ -59,6 +59,7 @@
         <ul>
             <li><strong>New Page:</strong> creates a page. <strong>Page Number</strong> is where it goes; the pages from that number on move up by one (files, menu, home boxes, page numbers, and links are all updated). The default is the page after the one you came from.</li>
             <li><strong>Edit Existing Page:</strong> enter the <strong>Page to Edit</strong> and click LOAD (or press Enter); the name, alignment, and all lines of that page fill the form. The page keeps its number; a new name renames its file, menu entry, and home box.</li>
+            <li><strong>Reorder Pages:</strong> moves pages to a new place and deletes pages (see Reorder Pages below).</li>
         </ul>
         <h3>Page Settings</h3>
         <ul>
@@ -88,13 +89,20 @@
             <li><strong>Width:</strong> each picture's width in rem (never wider than the window). <strong>Link:</strong> No link, or a page that opens when the picture is clicked.</li>
             <li><strong>x</strong> next to a picture removes it from the line. The file stays in site\img, so other pages that use it keep working.</li>
         </ul>
+        <h3>Reorder Pages</h3>
+        <ul>
+            <li><strong>Move:</strong> click ▲ / ▼ to move a page up or down one place, or drag its row to the new place. The new numbers show at once; moved pages are blue and show their old number (e.g. was 13).</li>
+            <li><strong>Delete:</strong> × marks a page for deletion (red, crossed out); ↺ keeps it after all. Links to a deleted page on other pages are removed (their text or picture stays). Its pictures stay in site\img.</li>
+            <li><strong>SAVE ORDER:</strong> lists every change for a final OK, then renumbers the page files, page numbers, tab titles (JRn), Page N placeholders, links between pages, the menu, and the home page boxes; uploads to GitHub and opens the home page.</li>
+            <li><strong>UNDO ALL:</strong> puts every page back where it was. Nothing changes until SAVE ORDER.</li>
+        </ul>
         <h3>Buttons</h3>
         <ul>
             <li><strong>PREVIEW:</strong> opens the page in its own tab without saving.</li>
             <li><strong>CREATE</strong> (new) / <strong>SAVE</strong> (edit): saves the page, uploads it to GitHub (an OK notice shows the result), then opens it. The website updates about a minute later.</li>
             <li><strong>RESET:</strong> clears the form (new) or reloads the page as saved (edit).</li>
             <li><strong>EXIT:</strong> goes back. A new-page form is remembered until CREATE or RESET.</li>
-            <li>Before every CREATE or SAVE, the whole site is backed up to assets\archives\saved\site_backup_&lt;date_time&gt;.zip.</li>
+            <li>Before every CREATE, SAVE, or SAVE ORDER, the whole site is backed up to assets\archives\saved\site_backup_&lt;date_time&gt;.zip.</li>
             <li>The builder works only when MOTIVATE is opened with its shortcut (it needs the local MOTIVATE server).</li>
         </ul>
         <h2>THIS INFO PAGE</h2>

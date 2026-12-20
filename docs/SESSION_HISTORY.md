@@ -153,6 +153,19 @@ Session ID: 6f5aa24e-4d19-443e-96a9-19f052c264c5 (transcript: `docs\sessions\202
   M_green.ico (github.io), chosen by a one-line script after the favicon link. Updated in all site pages,
   app\info_template.html (info.html rebuilt), and page_builder.FAVICON (new / saved pages).
 
+**Follow-up 14 - reorder and delete pages in the builder (2026-12-20)**
+- Decisions (JR: ga): third builder mode "Reorder Pages"; move with ▲ ▼ arrows plus drag-and-drop; delete
+  pages (× marks, ↺ keeps); SAVE ORDER (one confirmation listing every change) and UNDO ALL.
+- Built: page_builder.reorder_pages() (validation, backup, delete files, renumber, links to deleted pages
+  unwrapped, PAGES rewritten); insert_page now shares _renumbered / _move_pages with it; server
+  POST /api/reorder (API_VERSION 6, git upload "Page builder: reorder pages - <summary>"); builder.html
+  Reorder Pages card; info docx: Modes bullet, "Reorder Pages" sub-section, backup bullet; info.html rebuilt.
+- Tests added (not run - awaiting JR): reorder, delete (middle / last), validation.
+  Checked instead on a scratch copy of site\ (move 13 -> 2, delete one; all links resolve, all pages load)
+  and in headless Chrome (reorder screen: move, delete, summary, undo; no script errors). Drag not simulated.
+- Files: app\page_builder.py, app\server.py, site\builder.html, tests\test_site.py,
+  assets\MOTIVATE_info_page.docx, site\info.html, CLAUDE.md, docs\SESSION_HISTORY.md.
+
 **Open items**
 - Tests and shortcut launch: awaiting JR's authorization
 - Possible spelling fixes in original text (LOOSER, SUNK CURSE, wishfull, trimmming, shotting, lossing) - not changed

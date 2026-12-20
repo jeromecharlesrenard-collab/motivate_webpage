@@ -156,6 +156,33 @@
         .btn:hover:not(:disabled) { background: #f0f0f0; }
         .btn:disabled { color: #aaaaaa; border-color: #aaaaaa; cursor: default; }
         .btn:focus-visible { outline: 2px solid #0070c0; outline-offset: 3px; }
+        [hidden] { display: none !important; }
+
+        /* Reorder Pages: one row per page; arrows or drag to move, x to delete */
+        .order-list { list-style: none; margin: 0; padding: 0; max-width: 46rem; }
+        .order-list li {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            margin: 0 0 0.35rem;
+            padding: 0.3rem 0.6rem;
+            border: 2px solid #000000;
+            border-radius: 0.6rem;
+            background: #ffffff;
+            font-size: 1.1rem;
+            user-select: none;
+        }
+        .order-list .grip { cursor: grab; color: #888888; font-size: 1.2rem; padding: 0 0.2rem; }
+        .order-list .num { min-width: 2.2rem; text-align: right; font-weight: bold; }
+        .order-list .name { flex: 1; }
+        .order-list .was { font-size: 0.9rem; color: #0070c0; white-space: nowrap; }
+        .order-list li.moved { border-color: #0070c0; background: #eef6fc; }
+        .order-list li.deleted { border-color: #ff0000; background: #fff3f3; }
+        .order-list li.deleted .name { color: #ff0000; text-decoration: line-through; }
+        .order-list li.deleted .was { color: #ff0000; }
+        .order-list li.dragging { opacity: 0.4; }
+        .icon-btn.remove:hover:not(:disabled) { color: #ff0000; border-color: #ff0000; }
+        .order-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.4rem; margin-top: 0.7rem; }
     </style>
 </head>
 <body data-page="builder">
@@ -166,7 +193,7 @@
 
         <div class="banner" id="banner">
             The page builder needs the MOTIVATE server: open MOTIVATE with its shortcut
-            (MOTIVATE.lnk), then click the A button again. LOAD, PREVIEW and CREATE / SAVE are disabled.
+            (MOTIVATE LOCAL), then click the A button again. LOAD, PREVIEW, CREATE / SAVE and SAVE ORDER are disabled.
         </div>
 
         <form id="builderForm" autocomplete="off">
@@ -176,8 +203,10 @@
                     <div class="mode" role="radiogroup" aria-label="Mode">
                         <label><input type="radio" name="mode" value="new" checked><span>New Page</span></label>
                         <label><input type="radio" name="mode" value="edit"><span>Edit Existing Page</span></label>
+                        <label><input type="radio" name="mode" value="reorder"><span>Reorder Pages</span></label>
                     </div>
                 </div>
+                <div id="pageFields">
                 <div class="row">
                     <label class="field"><span id="numberLabel">Page Number</span>
                         <input type="number" id="pageNumber" min="1" step="1" required></label>
@@ -206,9 +235,19 @@
                         <input type="number" id="vIndent" min="0" max="50" step="0.5" value="0"></label>
                     <span class="hint">Sizes, indents and spacing are in rem (1 rem &asymp; normal text height)</span>
                 </div>
+                </div>
             </div>
 
-            <div class="card lines-wrap">
+            <div class="card" id="orderCard" hidden>
+                <ol class="order-list" id="orderList" aria-label="Pages in their new order"></ol>
+                <div class="order-foot">
+                    <span class="hint" id="orderSummary"></span>
+                    <span class="hint">Move a page with &#9650; &#9660; or drag it by its row; &times; marks it for deletion (click &#8634; to keep it).
+                        Nothing changes until SAVE ORDER. Files, page numbers, links, the menu and the home page boxes all follow.</span>
+                </div>
+            </div>
+
+            <div class="card lines-wrap" id="linesCard">
                 <table class="lines">
                     <thead>
                         <tr><th>#</th><th>Type</th><th>Line Text / Images</th><th>Font</th><th>Size</th><th>Font Type</th><th>Color</th><th>Spacing After</th><th><span class="hint">Add / Delete</span></th></tr>
@@ -228,6 +267,8 @@
                 <button type="button" class="btn" id="previewBtn">PREVIEW</button>
                 <button type="button" class="btn" id="saveBtn">CREATE</button>
                 <button type="button" class="btn" id="resetBtn">RESET</button>
+                <button type="button" class="btn" id="saveOrderBtn" hidden>SAVE ORDER</button>
+                <button type="button" class="btn" id="undoOrderBtn" hidden>UNDO ALL</button>
                 <button type="button" class="btn" id="exitBtn">EXIT</button>
             </div>
         </form>
@@ -623,6 +664,7 @@
                 $('previewBtn').disabled = !ready || (editing && loadedNumber === null);
                 $('saveBtn').disabled = !ready || (editing && loadedNumber !== k);
                 rows().forEach(function (tr) { if (tr.dataset.kind === 'image') updateImageRow(tr); });
+                if (mode() === 'reorder') updateOrder();
             }
 
             function changed() {
@@ -730,7 +772,168 @@
                 });
             }
 
+            // ---------- Reorder Pages: arrows, drag-and-drop, delete ----------
+            const orderList = $('orderList');
+            let orderDirty = false;
+            let dragged = null;
+
+            function esc(text) { return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
+            function orderRows() { return Array.prototype.slice.call(orderList.children); }
+            function isDeleted(li) { return li.classList.contains('deleted'); }
+
+            function startReorder() {
+                orderList.innerHTML = '';
+                pages.forEach(function (p) {
+                    const li = document.createElement('li');
+                    li.draggable = true;
+                    li.dataset.id = p.id;
+                    li.dataset.label = p.label.toUpperCase();
+                    li.innerHTML =
+                        '<span class="grip" aria-hidden="true" title="Drag to move">&#10303;</span>' +
+                        '<span class="num"></span><span class="name">' + esc(li.dataset.label) + '</span>' +
+                        '<span class="was"></span>' +
+                        '<button type="button" class="icon-btn up">&#9650;</button>' +
+                        '<button type="button" class="icon-btn down">&#9660;</button>' +
+                        '<button type="button" class="icon-btn remove">&times;</button>';
+                    orderList.appendChild(li);
+                });
+                updateOrder();
+                setStatus('');
+            }
+
+            // Numbers follow the rows (deleted rows get none); moved rows in blue, deleted rows in red.
+            function updateOrder() {
+                const all = orderRows();
+                const keptCount = all.filter(function (li) { return !isDeleted(li); }).length;
+                let n = 0, moved = 0, removed = 0;
+                all.forEach(function (li, i) {
+                    const del = isDeleted(li);
+                    const id = parseInt(li.dataset.id, 10);
+                    const name = li.dataset.id + ' - ' + li.dataset.label;
+                    if (!del) n += 1;
+                    const isMoved = !del && n !== id;
+                    if (isMoved) moved += 1;
+                    if (del) removed += 1;
+                    li.classList.toggle('moved', isMoved);
+                    li.querySelector('.num').textContent = del ? '' : n;
+                    li.querySelector('.was').textContent = del ? 'to delete' : (isMoved ? 'was ' + id : '');
+                    const up = li.querySelector('.up'), down = li.querySelector('.down'), rm = li.querySelector('.remove');
+                    up.disabled = busy || del || i === 0;
+                    down.disabled = busy || del || i === all.length - 1;
+                    rm.disabled = busy || (!del && keptCount <= 1);
+                    rm.innerHTML = del ? '&#8634;' : '&times;';
+                    up.title = 'Move up'; down.title = 'Move down';
+                    rm.title = del ? 'Keep this page' : 'Delete this page';
+                    up.setAttribute('aria-label', 'Move ' + name + ' up');
+                    down.setAttribute('aria-label', 'Move ' + name + ' down');
+                    rm.setAttribute('aria-label', (del ? 'Keep ' : 'Delete ') + name);
+                });
+                orderDirty = moved > 0 || removed > 0;
+                const parts = [keptCount + ' pages'];
+                if (moved) parts.push(moved + ' renumbered');
+                if (removed) parts.push(removed + ' to delete');
+                $('orderSummary').textContent = orderDirty ? parts.join(', ') : 'No changes yet';
+                $('saveOrderBtn').disabled = !online || busy || !orderDirty;
+                $('undoOrderBtn').disabled = busy || !orderDirty;
+            }
+
+            orderList.addEventListener('click', function (e) {
+                const b = e.target.closest('button');
+                if (!b || b.disabled) return;
+                const li = b.closest('li');
+                let keep = b;
+                if (b.classList.contains('up')) {
+                    orderList.insertBefore(li, li.previousElementSibling);
+                } else if (b.classList.contains('down')) {
+                    orderList.insertBefore(li, li.nextElementSibling.nextElementSibling);
+                } else if (b.classList.contains('remove')) {
+                    li.classList.toggle('deleted');
+                }
+                updateOrder();
+                if (keep.disabled) keep = li.querySelector(b.classList.contains('up') ? '.down' : '.up');
+                if (keep && !keep.disabled) keep.focus(); else li.querySelector('.remove').focus();
+            });
+
+            orderList.addEventListener('dragstart', function (e) {
+                const li = e.target.closest && e.target.closest('li');
+                if (!li || busy) { e.preventDefault(); return; }
+                dragged = li;
+                li.classList.add('dragging');
+                e.dataTransfer.effectAllowed = 'move';
+                e.dataTransfer.setData('text/plain', li.dataset.id);
+            });
+            orderList.addEventListener('dragover', function (e) {
+                if (!dragged) return;
+                e.preventDefault();
+                const li = e.target.closest && e.target.closest('li');
+                if (!li || li === dragged) return;
+                const box = li.getBoundingClientRect();
+                orderList.insertBefore(dragged, e.clientY > box.top + box.height / 2 ? li.nextSibling : li);
+            });
+            orderList.addEventListener('drop', function (e) { e.preventDefault(); });
+            orderList.addEventListener('dragend', function () {
+                if (!dragged) return;
+                dragged.classList.remove('dragging');
+                dragged = null;
+                updateOrder();
+            });
+
+            function saveOrder() {
+                const all = orderRows();
+                const kept = all.filter(function (li) { return !isDeleted(li); });
+                const gone = all.filter(isDeleted);
+                const name = function (li) { return li.dataset.id + ' - ' + li.dataset.label; };
+                const renumbered = kept.map(function (li, i) {
+                    return i + 1 === parseInt(li.dataset.id, 10) ? null : name(li) + '  ->  page ' + (i + 1);
+                }).filter(Boolean);
+                let question = 'Save the new page order?\n';
+                if (renumbered.length) question += '\nRenumbered:\n' + renumbered.join('\n') + '\n';
+                if (gone.length) {
+                    question += '\nDELETED (links to them on other pages are removed; their text stays):\n' +
+                        gone.map(name).join('\n') + '\n';
+                }
+                if (!confirm(question + '\nA backup of the site is saved first.')) return;
+                setBusy(true);
+                setStatus('Saving the new page order and uploading to GitHub...');
+                post('reorder', {
+                    order: kept.map(function (li) { return li.dataset.id; }),
+                    delete: gone.map(function (li) { return li.dataset.id; }),
+                    files: pages.map(function (p) { return p.file; })
+                }).then(function (res) {
+                    if (!res.ok) {
+                        throw new Error(res.error === 'Unknown action'
+                            ? 'The MOTIVATE server is out of date - double-click the MOTIVATE LOCAL shortcut to restart it'
+                            : res.error);
+                    }
+                    orderDirty = false;
+                    setStatus('Saved: ' + res.summary);
+                    if (res.upload) {
+                        alert('Saved: ' + res.summary + '.\n\n' + (res.upload.ok ? '' : 'NOT uploaded to GitHub - ') + res.upload.message);
+                    }
+                    location.href = res.file;
+                }).catch(function (err) {
+                    setStatus(err.message || 'Save failed', true);
+                    setBusy(false);
+                });
+            }
+
+            $('saveOrderBtn').addEventListener('click', saveOrder);
+            $('undoOrderBtn').addEventListener('click', function () {
+                if (confirm('Undo all moves and deletions?')) startReorder();
+            });
+
             // ---------- Modes ----------
+            let currentMode = 'new';
+
+            function showMode() {
+                const reorder = mode() === 'reorder';
+                $('pageFields').hidden = reorder;
+                $('linesCard').hidden = reorder;
+                $('orderCard').hidden = !reorder;
+                ['previewBtn', 'saveBtn', 'resetBtn'].forEach(function (id) { $(id).hidden = reorder; });
+                ['saveOrderBtn', 'undoOrderBtn'].forEach(function (id) { $(id).hidden = !reorder; });
+            }
+
             function startNew() {
                 loadedNumber = null;
                 const draft = loadDraft();
@@ -747,11 +950,17 @@
 
             form.addEventListener('change', function (e) {
                 if (e.target.name === 'mode') {
-                    if (dirty && mode() === 'new' && loadedNumber !== null && !confirm('Leave page ' + loadedNumber + ' without saving your changes?')) {
-                        form.querySelector('input[value="' + (mode() === 'edit' ? 'new' : 'edit') + '"]').checked = true;
+                    const question = currentMode === 'edit' && dirty && loadedNumber !== null
+                        ? 'Leave page ' + loadedNumber + ' without saving your changes?'
+                        : (currentMode === 'reorder' && orderDirty ? 'Leave without saving the new page order?' : null);
+                    if (question && !confirm(question)) {
+                        form.querySelector('input[value="' + currentMode + '"]').checked = true;
                         return;
                     }
-                    if (mode() === 'edit') startEdit(Math.min(Math.max(cameFrom() - 1, 1), last));
+                    currentMode = mode();
+                    showMode();
+                    if (currentMode === 'edit') startEdit(Math.min(Math.max(cameFrom() - 1, 1), last));
+                    else if (currentMode === 'reorder') startReorder();
                     else startNew();
                     return;
                 }
@@ -786,7 +995,7 @@
                 }
             });
             $('exitBtn').addEventListener('click', function () {
-                if (dirty && mode() === 'edit' && !confirm('Leave without saving?')) return;
+                if (((dirty && mode() === 'edit') || (mode() === 'reorder' && orderDirty)) && !confirm('Leave without saving?')) return;
                 if (document.referrer && history.length > 1) history.back();
                 else location.href = 'index.html';
             });
@@ -796,6 +1005,7 @@
             const editAt = parseInt(params.get('edit'), 10);
             if (editAt >= 1 && editAt <= last) {
                 form.querySelector('input[value="edit"]').checked = true;
+                currentMode = 'edit';
                 startEdit(editAt);
             } else {
                 startNew();

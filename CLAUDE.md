@@ -16,14 +16,15 @@ motivate_webpage\
   main.py                  entry point: logging, config, starts server, opens site\<start_page>
   app\launcher.py          config, EDT logging, error dialogs, open-in-browser / server start
   app\server.py            local HTTP server: serves site\; GET /api/ping, /api/page?n=N;
-                           POST /api/preview, /api/create, /api/update, /api/image, /api/shutdown
+                           POST /api/preview, /api/create, /api/update, /api/image, /api/reorder, /api/shutdown
   app\github_sync.py       git add/commit/push after every builder CREATE / SAVE and info page rebuild (auto_upload)
   app\info_page.py         builds site\info.html from assets\MOTIVATE_info_page.docx (stdlib zip/XML) into
                            app\info_template.html; rebuilt when the docx is newer (launcher start, GET /info.html)
   app\images.py            Image line pictures: checks jpg/png/gif/webp with Pillow, shrinks to 1920 px,
                            strips EXIF/GPS, saves into site\img\ (same picture reused, never deleted)
   app\page_builder.py      builder logic: validate spec, render page, insert + renumber,
-                           load existing page (parses original style-x and builder line-N pages), edit, backup
+                           load existing page (parses original style-x and builder line-N pages), edit, backup,
+                           reorder_pages (new order + delete pages: renumber files, links, PAGES)
   site\                    THE WEBPAGE (multi-page version)
     index.html             home: title + 4-per-row rounded boxes "N - NAME" (built from nav.js PAGES)
     builder.html           PAGE BUILDER form (not in PAGES); _preview.html = temporary preview
@@ -76,6 +77,10 @@ motivate_webpage\
 - Editing: builder "Edit Existing Page" mode (or builder.html?edit=N) loads the page into the form;
   SAVE re-renders it in builder format (line-N classes, margin-bottom spacing); number and tab title kept,
   a new name renames the file and updates links. Original sub-section `gap` becomes each line's spacing after.
+- Reordering / deleting: builder "Reorder Pages" mode (rows with ▲ ▼, drag-and-drop, × delete / ↺ keep,
+  SAVE ORDER, UNDO ALL) -> POST /api/reorder {order, delete, files} -> page_builder.reorder_pages(): backup,
+  deleted files removed (links to them unwrapped, text kept), moved pages renumbered like insert_page
+  (shared _renumbered / _move_pages), PAGES rewritten; refused if `files` no longer matches the site.
 - Image lines (builder Type = Image): 1-4 pictures, Horizontal (side by side) or Vertical (stacked), each with
   width (rem) and optional link (page file name, so renumbering updates it). Rendered as
   `<div class="line-N img-line horizontal|vertical">` with `<img src="img/x.jpg" alt="" style="width: Nrem;">`.
