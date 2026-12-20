@@ -75,10 +75,11 @@ def test_page_markup(path: Path) -> None:
         assert "css/motivate.css" in parser.refs and "js/nav.js" in parser.refs
 
 
-def test_marathon_links_to_patience() -> None:
-    marathon = next(f for _, f in NAV_PAGES if f.endswith("_marathon.html"))
+def test_stops_links_to_patience() -> None:
+    # The BE PATIENT line (moved from Marathon to Stops on 2026-12-20) links to the Patience page.
+    stops = next(f for _, f in NAV_PAGES if f.endswith("_stops.html"))
     patience = next(f for _, f in NAV_PAGES if f.endswith("_patience.html"))
-    assert f'href="{patience}"' in (SITE / marathon).read_text(encoding="utf-8")
+    assert f'href="{patience}"' in (SITE / stops).read_text(encoding="utf-8")
 
 
 def test_load_config_creates_defaults(tmp_path: Path) -> None:
@@ -192,8 +193,10 @@ def test_load_original_page_styles() -> None:
         "NO TRADE BEFORE 10:00am EDT", "Arial Black", 4.0, "#083a5e")
     assert key.lines[1].text == "&nbsp;" and key.lines[1].color == "#ffffff"
     assert any(ln.text == "SET & FORGET" for ln in key.lines)
-    page8 = page_builder.load_page(SITE, 8)
-    assert page8.h_align == "Left" and page8.lines[1].text.startswith("<strong>Alignment:</strong>")
+    # The left-aligned "Alignment:" page, found by its content (pages can be reordered).
+    left_number = next(int(n) for n, f in NAV_PAGES[1:] if "<strong>Alignment:</strong>" in (SITE / f).read_text(encoding="utf-8"))
+    left = page_builder.load_page(SITE, left_number)
+    assert left.h_align == "Left" and left.lines[1].text.startswith("<strong>Alignment:</strong>")
 
 
 @pytest.mark.parametrize("typed, html", [

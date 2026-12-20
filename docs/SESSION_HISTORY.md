@@ -177,6 +177,12 @@ Session ID: 6f5aa24e-4d19-443e-96a9-19f052c264c5 (transcript: `docs\sessions\202
   assumed KEY POINTS = page 1; now finds it by name. 87 passed.
 - Backups (JR): assets\archives\saved\ added to .gitignore and removed from git (files kept on the PC);
   the 26 zips already pushed stay in the GitHub history (removing them would need a history rewrite).
+- Pages merged (JR: ga): 4 STOPS, 5 MARATHON, 7 PAGE 7, 14 PAGE 14 -> 2 pages. 5 MARATHON = losses (loser, take a
+  loss, stops, drawdown, emotions, HOPE); 4 STOPS = discipline (daily goal, win, no revenge / make up / over trade,
+  trim profits, runaway day, FOMO, BE PATIENT link, adapt to market). Pages 7 and 14 deleted (16 -> 14 pages).
+  Typos fixed in these lines: LOOSER -> LOSER, SUNK CURSE -> SUNK COST. Page 4 sizes reduced to fit one screen
+  (checked by screenshot at 1920 x 905). Tests: Marathon -> Patience link test now Stops -> Patience; left-aligned
+  page found by content. Tests not run.
 
 **Open items**
 - Tests and shortcut launch: awaiting JR's authorization

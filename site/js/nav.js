@@ -18,15 +18,13 @@
         {"id": "5", "file": "05_marathon.html", "label": "Marathon", "title": "JR5"},
         {"id": "6", "file": "06_thinking.html", "label": "Thinking", "title": "JR6"},
         {"id": "7", "file": "07_page_7.html", "label": "Page 7", "title": "JR7"},
-        {"id": "8", "file": "08_page_8.html", "label": "Page 8", "title": "JR8"},
-        {"id": "9", "file": "09_why.html", "label": "Why", "title": "JR9"},
-        {"id": "10", "file": "10_rules.html", "label": "Rules", "title": "JR10"},
-        {"id": "11", "file": "11_truths.html", "label": "Truths", "title": "JR11"},
-        {"id": "12", "file": "12_principles.html", "label": "Principles", "title": "JR12"},
-        {"id": "13", "file": "13_patience.html", "label": "Patience", "title": "JR13"},
-        {"id": "14", "file": "14_page_14.html", "label": "Page 14", "title": "JR14"},
-        {"id": "15", "file": "15_time_table.html", "label": "TIME TABLE", "title": "JR15"},
-        {"id": "16", "file": "16_page_16.html", "label": "Page 16", "title": "JR16"}
+        {"id": "8", "file": "08_why.html", "label": "Why", "title": "JR8"},
+        {"id": "9", "file": "09_rules.html", "label": "Rules", "title": "JR9"},
+        {"id": "10", "file": "10_truths.html", "label": "Truths", "title": "JR10"},
+        {"id": "11", "file": "11_principles.html", "label": "Principles", "title": "JR11"},
+        {"id": "12", "file": "12_patience.html", "label": "Patience", "title": "JR12"},
+        {"id": "13", "file": "13_time_table.html", "label": "TIME TABLE", "title": "JR13"},
+        {"id": "14", "file": "14_page_14.html", "label": "Page 14", "title": "JR14"}
     ];
     // PAGES-END
     window.MOTIVATE_PAGES = PAGES;
