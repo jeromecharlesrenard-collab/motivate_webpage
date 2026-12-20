@@ -17,7 +17,7 @@
         {"id": "4", "file": "04_marathon.html", "label": "Marathon", "title": "JR4"},
         {"id": "5", "file": "05_thinking.html", "label": "Thinking", "title": "JR5"},
         {"id": "6", "file": "06_page_6.html", "label": "Page 6", "title": "JR6"},
-        {"id": "7", "file": "07_page_7.html", "label": "Page 7", "title": "JR7"},
+        {"id": "7", "file": "07_daily_goal.html", "label": "Daily Goal", "title": "JR7"},
         {"id": "8", "file": "08_page_8.html", "label": "Page 8", "title": "JR8"},
         {"id": "9", "file": "09_why.html", "label": "Why", "title": "JR9"},
         {"id": "10", "file": "10_rules.html", "label": "Rules", "title": "JR10"},
