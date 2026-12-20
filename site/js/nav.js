@@ -107,7 +107,7 @@
         document.body.insertBefore(el, document.body.firstChild);
     });
 
-    if (known) document.title = page.title;
+    // Tab name: set in each page's head script (MOTIVATE LOCAL / MOTIVATE WEB), the same on every page.
 
     // ---------- Behavior ----------
     function setOpen(open) {
@@ -132,6 +132,7 @@
     document.getElementById('nextPageBtn').addEventListener('click', function () { goTo(1); });
     scrim.addEventListener('click', function () { setOpen(false); });
     document.addEventListener('keydown', function (e) {
+        if (document.querySelector('dialog[open]')) return;     // a message box is open (page builder)
         if (e.key === 'Escape') setOpen(false);
         else if (isTyping(e.target) || e.altKey || e.ctrlKey || e.metaKey) return;
         else if (e.key === 'ArrowLeft') goTo(-1);

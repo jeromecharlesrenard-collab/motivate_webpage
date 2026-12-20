@@ -165,6 +165,17 @@ Session ID: 6f5aa24e-4d19-443e-96a9-19f052c264c5 (transcript: `docs\sessions\202
   and in headless Chrome (reorder screen: move, delete, summary, undo; no script errors). Drag not simulated.
 - Files: app\page_builder.py, app\server.py, site\builder.html, tests\test_site.py,
   assets\MOTIVATE_info_page.docx, site\info.html, CLAUDE.md, docs\SESSION_HISTORY.md.
+- Server "out of date" after restarting: JR restarted before server.py had API_VERSION 6, so the launcher kept
+  the version 5 server; a restart afterward replaces it (no code change).
+- Tab name (JR): always "MOTIVATE LOCAL" (local) or "MOTIVATE WEB" (github.io) on every page, set by the head
+  script with the tab icon (all pages, info template, page_builder.FAVICON); nav.js title line removed.
+- Message boxes (JR): builder confirm()/alert() (top of window, Chrome) replaced by a centered message box
+  (ask / tell / askIf); nav.js ignores page arrow keys while it is open. Checked in headless Chrome (centered,
+  OK / CANCEL, titles).
+- JR's first SAVE ORDER (10:27 EDT): LAST CHANCE -> page 1, KEY POINTS 2, MARATHON 3; its auto upload also
+  pushed the Reorder Pages code (git add -A). Tests run (JR): 86 passed, 1 failed - test_load_original_page_styles
+  assumed KEY POINTS = page 1; now finds it by name. 87 passed.
+- Note: site_backup_*.zip in assets\archives\saved are tracked and pushed to the public repo (since before today).
 
 **Open items**
 - Tests and shortcut launch: awaiting JR's authorization

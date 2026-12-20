@@ -184,7 +184,9 @@ def test_every_real_page_loads_and_round_trips(number: int) -> None:
 
 
 def test_load_original_page_styles() -> None:
-    key = page_builder.load_page(SITE, 1)
+    # Found by name, not number: pages can be reordered in the builder.
+    key_number = next(int(p["id"]) for p in page_builder.read_pages(SITE) if p["label"].lower() == "key points")
+    key = page_builder.load_page(SITE, key_number)
     first = key.lines[0]
     assert (first.text, first.font, first.size, first.color) == (
         "NO TRADE BEFORE 10:00am EDT", "Arial Black", 4.0, "#083a5e")

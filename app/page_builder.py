@@ -61,11 +61,14 @@ H_ALIGNS: dict[str, tuple[str, str]] = {     # name -> (flex alignment, text-ali
 }
 V_ALIGNS: dict[str, str] = {"Middle": "center", "Top": "flex-start", "Bottom": "flex-end"}
 
-# Tab icon: blue M on the local server, green M on the website (GitHub Pages), so the two tabs differ.
+# Tab icon and tab name: blue M + "MOTIVATE LOCAL" on the local server, green M + "MOTIVATE WEB" on the
+# website (GitHub Pages), the same on every page. (The <title> JRn stays in the file but is not shown.)
 FAVICON = (
     '<link rel="icon" id="favicon" href="icons/M_blue.ico">'
-    '<script>if (location.hostname.endsWith("github.io")) '
-    'document.getElementById("favicon").href = "icons/M_green.ico";</script>'
+    '<script>(function () { var web = location.hostname.endsWith("github.io"); '
+    'if (web) document.getElementById("favicon").href = "icons/M_green.ico"; '
+    'document.addEventListener("DOMContentLoaded", function () { '
+    'document.title = web ? "MOTIVATE WEB" : "MOTIVATE LOCAL"; }); })();</script>'
 )
 PAGES_BLOCK = re.compile(r"(// PAGES-BEGIN\n)(.*?)(\n\s*// PAGES-END)", re.S)
 HREF = re.compile(r'href="([^"#?]+\.html)')

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <link rel="icon" id="favicon" href="icons/M_blue.ico"><script>if (location.hostname.endsWith("github.io")) document.getElementById("favicon").href = "icons/M_green.ico";</script>
+    <link rel="icon" id="favicon" href="icons/M_blue.ico"><script>(function () { var web = location.hostname.endsWith("github.io"); if (web) document.getElementById("favicon").href = "icons/M_green.ico"; document.addEventListener("DOMContentLoaded", function () { document.title = web ? "MOTIVATE WEB" : "MOTIVATE LOCAL"; }); })();</script>
     <title>PAGE BUILDER</title>
     <link rel="stylesheet" href="css/motivate.css">
     <style>
@@ -183,6 +183,28 @@
         .order-list li.dragging { opacity: 0.4; }
         .icon-btn.remove:hover:not(:disabled) { color: #ff0000; border-color: #ff0000; }
         .order-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.4rem; margin-top: 0.7rem; }
+
+        /* Message box (questions and notices), centered in the window */
+        dialog.msg-box {
+            width: min(90vw, 36rem);
+            max-height: 85vh;
+            padding: 1.4rem 1.6rem 1.2rem;
+            border: 2px solid #000000;
+            border-radius: 0.8rem;
+            box-shadow: 0 0.5rem 2rem rgba(0, 0, 0, 0.35);
+            font-family: Arial, sans-serif;
+            color: #000000;
+        }
+        dialog.msg-box::backdrop { background: rgba(0, 0, 0, 0.35); }
+        .msg-box .msg-text {
+            margin: 0 0 1.3rem;
+            font-size: 1.1rem;
+            line-height: 1.4;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            max-height: 60vh;
+            overflow-y: auto;
+        }
     </style>
 </head>
 <body data-page="builder">
@@ -273,6 +295,14 @@
             </div>
         </form>
 
+        <dialog class="msg-box" id="msgBox" aria-labelledby="msgText">
+            <p class="msg-text" id="msgText"></p>
+            <div class="buttons">
+                <button type="button" class="btn" id="msgOk">OK</button>
+                <button type="button" class="btn" id="msgCancel">CANCEL</button>
+            </div>
+        </dialog>
+
         <datalist id="palette">
             <option value="#083a5e"></option><option value="#0070c0"></option><option value="#ff0000"></option>
             <option value="#00b050"></option><option value="#000000"></option><option value="#ffffff"></option>
@@ -307,6 +337,37 @@
             let loadedNumber = null;     // edit mode: page currently in the form
 
             function mode() { return form.querySelector('input[name="mode"]:checked').value; }
+
+            // ---------- Message box (centered): ask() = OK / CANCEL -> true / false, tell() = OK only ----------
+            const msgBox = $('msgBox');
+            let msgDone = null;
+
+            function closeMsg(answer) {
+                if (!msgDone) return;
+                const done = msgDone;
+                msgDone = null;
+                msgBox.close();
+                done(answer);
+            }
+
+            function showMsg(text, withCancel) {
+                closeMsg(false);
+                return new Promise(function (resolve) {
+                    msgDone = resolve;
+                    $('msgText').textContent = text;
+                    $('msgCancel').hidden = !withCancel;
+                    msgBox.showModal();
+                    $('msgOk').focus();
+                });
+            }
+
+            function ask(text) { return showMsg(text, true); }
+            function tell(text) { return showMsg(text, false); }
+            function askIf(needed, text) { return needed ? ask(text) : Promise.resolve(true); }
+
+            $('msgOk').addEventListener('click', function () { closeMsg(true); });
+            $('msgCancel').addEventListener('click', function () { closeMsg(false); });
+            msgBox.addEventListener('cancel', function (e) { e.preventDefault(); closeMsg(false); });   // Esc
 
             // ---------- Line rows (add / delete) ----------
             function options(list) {
@@ -415,7 +476,7 @@
             function uploadImages(tr, files) {
                 const room = MAX_IMAGES - imageItems(tr).length;
                 const list = Array.prototype.slice.call(files, 0, room);
-                if (files.length > room) alert('A line holds ' + MAX_IMAGES + ' images; only the first ' + room + ' were added.');
+                if (files.length > room) tell('A line holds ' + MAX_IMAGES + ' images; only the first ' + room + ' were added.');
                 if (!list.length) return;
                 setBusy(true);
                 let chain = Promise.resolve();
@@ -447,11 +508,13 @@
                     tr.querySelector('.img-file').click();
                 } else if (b.classList.contains('img-del')) {
                     const item = b.closest('.img-item');
-                    if (!confirm('Remove ' + item.dataset.src + ' from this line?\n\nThe picture file stays in site\\img.')) return;
-                    item.remove();
-                    updateImageRow(tr);
-                    tr.querySelector('.add-img').focus();
-                    changed();
+                    ask('Remove ' + item.dataset.src + ' from this line?\n\nThe picture file stays in site\\img.').then(function (ok) {
+                        if (!ok) return;
+                        item.remove();
+                        updateImageRow(tr);
+                        tr.querySelector('.add-img').focus();
+                        changed();
+                    });
                 }
             });
             tbody.addEventListener('change', function (e) {
@@ -467,18 +530,22 @@
             // Text <-> Image: the row is rebuilt; its text or pictures are dropped (spacing after kept).
             function switchKind(tr, select) {
                 const kind = select.value;
-                if (lineContent(tr) && !confirm('Change line ' + tr.cells[0].textContent + ' to ' +
-                        (kind === 'image' ? 'an Image line? Its text is removed.' : 'a Text line? Its images are removed.'))) {
-                    select.value = tr.dataset.kind;
-                    return;
-                }
-                const space = tr.querySelector('.space_after').value;
-                const fresh = kind === 'image'
-                    ? makeImageRow({ kind: 'image', space_after: space })
-                    : makeRow(Object.assign(styleFrom(tr) || {}, { space_after: space }));
-                tr.replaceWith(fresh);
-                renumberRows();
-                fresh.querySelector('.kind').focus();
+                askIf(lineContent(tr), 'Change line ' + tr.cells[0].textContent + ' to ' +
+                        (kind === 'image' ? 'an Image line? Its text is removed.' : 'a Text line? Its images are removed.'))
+                    .then(function (ok) {
+                        if (!ok) {
+                            select.value = tr.dataset.kind;
+                            select.focus();
+                            return;
+                        }
+                        const space = tr.querySelector('.space_after').value;
+                        const fresh = kind === 'image'
+                            ? makeImageRow({ kind: 'image', space_after: space })
+                            : makeRow(Object.assign(styleFrom(tr) || {}, { space_after: space }));
+                        tr.replaceWith(fresh);
+                        renumberRows();
+                        fresh.querySelector('.kind').focus();
+                    });
             }
 
             function lineContent(tr) {
@@ -536,12 +603,14 @@
             function deleteLine(tr) {
                 if (rows().length <= 1) return;
                 const text = lineContent(tr);
-                if (text && !confirm('Delete line ' + tr.cells[0].textContent + '?\n\n' + text)) return;
-                const next = tr.nextElementSibling || tr.previousElementSibling;
-                tr.remove();
-                renumberRows();
-                if (next) next.querySelector('.kind').focus();
-                changed();
+                askIf(text, 'Delete line ' + tr.cells[0].textContent + '?\n\n' + text).then(function (ok) {
+                    if (!ok) return;
+                    const next = tr.nextElementSibling || tr.previousElementSibling;
+                    tr.remove();
+                    renumberRows();
+                    if (next) next.querySelector('.kind').focus();
+                    changed();
+                });
             }
 
             function renumberRows() {
@@ -712,7 +781,11 @@
             }
 
             function loadPage(k) {
-                if (dirty && loadedNumber !== null && !confirm('Discard your changes to page ' + loadedNumber + '?')) return;
+                askIf(dirty && loadedNumber !== null, 'Discard your changes to page ' + loadedNumber + '?')
+                    .then(function (ok) { if (ok) fetchPage(k); });
+            }
+
+            function fetchPage(k) {
                 setBusy(true);
                 setStatus('Loading page ' + k + '...');
                 fetch('/api/page?n=' + encodeURIComponent(k), { cache: 'no-store' })
@@ -753,22 +826,24 @@
                     question = 'Insert "' + spec.name.trim() + '" as page ' + k + '?\n\n' +
                         'Pages ' + k + '-' + last + ' will be renumbered ' + (k + 1) + '-' + (last + 1) + '.';
                 }
-                if (question && !confirm(question + '\nA backup of the site is saved first.')) return;
-                setBusy(true);
-                setStatus((editing ? 'Saving page ' : 'Creating page ') + k + ' and uploading to GitHub...');
-                post(editing ? 'update' : 'create', spec).then(function (res) {
-                    if (!res.ok) throw new Error(res.error);
-                    if (!editing) clearDraft();
-                    dirty = false;
-                    setStatus((editing ? 'Saved ' : 'Created ') + res.file);
-                    if (res.upload) {
-                        alert((editing ? 'Saved ' : 'Created ') + res.file + '.\n\n' +
-                            (res.upload.ok ? '' : 'NOT uploaded to GitHub - ') + res.upload.message);
-                    }
-                    location.href = res.file;
-                }).catch(function (err) {
-                    setStatus(err.message || 'Save failed', true);
-                    setBusy(false);
+                askIf(question, question + '\nA backup of the site is saved first.').then(function (ok) {
+                    if (!ok) return;
+                    setBusy(true);
+                    setStatus((editing ? 'Saving page ' : 'Creating page ') + k + ' and uploading to GitHub...');
+                    post(editing ? 'update' : 'create', spec).then(function (res) {
+                        if (!res.ok) throw new Error(res.error);
+                        if (!editing) clearDraft();
+                        dirty = false;
+                        setStatus((editing ? 'Saved ' : 'Created ') + res.file);
+                        const notice = res.upload
+                            ? tell((editing ? 'Saved ' : 'Created ') + res.file + '.\n\n' +
+                                   (res.upload.ok ? '' : 'NOT uploaded to GitHub - ') + res.upload.message)
+                            : Promise.resolve();
+                        return notice.then(function () { location.href = res.file; });
+                    }).catch(function (err) {
+                        setStatus(err.message || 'Save failed', true);
+                        setBusy(false);
+                    });
                 });
             }
 
@@ -892,34 +967,36 @@
                     question += '\nDELETED (links to them on other pages are removed; their text stays):\n' +
                         gone.map(name).join('\n') + '\n';
                 }
-                if (!confirm(question + '\nA backup of the site is saved first.')) return;
-                setBusy(true);
-                setStatus('Saving the new page order and uploading to GitHub...');
-                post('reorder', {
-                    order: kept.map(function (li) { return li.dataset.id; }),
-                    delete: gone.map(function (li) { return li.dataset.id; }),
-                    files: pages.map(function (p) { return p.file; })
-                }).then(function (res) {
-                    if (!res.ok) {
-                        throw new Error(res.error === 'Unknown action'
-                            ? 'The MOTIVATE server is out of date - double-click the MOTIVATE LOCAL shortcut to restart it'
-                            : res.error);
-                    }
-                    orderDirty = false;
-                    setStatus('Saved: ' + res.summary);
-                    if (res.upload) {
-                        alert('Saved: ' + res.summary + '.\n\n' + (res.upload.ok ? '' : 'NOT uploaded to GitHub - ') + res.upload.message);
-                    }
-                    location.href = res.file;
-                }).catch(function (err) {
-                    setStatus(err.message || 'Save failed', true);
-                    setBusy(false);
+                ask(question + '\nA backup of the site is saved first.').then(function (ok) {
+                    if (!ok) return;
+                    setBusy(true);
+                    setStatus('Saving the new page order and uploading to GitHub...');
+                    post('reorder', {
+                        order: kept.map(function (li) { return li.dataset.id; }),
+                        delete: gone.map(function (li) { return li.dataset.id; }),
+                        files: pages.map(function (p) { return p.file; })
+                    }).then(function (res) {
+                        if (!res.ok) {
+                            throw new Error(res.error === 'Unknown action'
+                                ? 'The MOTIVATE server is out of date - double-click the MOTIVATE LOCAL shortcut to restart it'
+                                : res.error);
+                        }
+                        orderDirty = false;
+                        setStatus('Saved: ' + res.summary);
+                        const notice = res.upload
+                            ? tell('Saved: ' + res.summary + '.\n\n' + (res.upload.ok ? '' : 'NOT uploaded to GitHub - ') + res.upload.message)
+                            : Promise.resolve();
+                        return notice.then(function () { location.href = res.file; });
+                    }).catch(function (err) {
+                        setStatus(err.message || 'Save failed', true);
+                        setBusy(false);
+                    });
                 });
             }
 
             $('saveOrderBtn').addEventListener('click', saveOrder);
             $('undoOrderBtn').addEventListener('click', function () {
-                if (confirm('Undo all moves and deletions?')) startReorder();
+                ask('Undo all moves and deletions?').then(function (ok) { if (ok) startReorder(); });
             });
 
             // ---------- Modes ----------
@@ -953,15 +1030,19 @@
                     const question = currentMode === 'edit' && dirty && loadedNumber !== null
                         ? 'Leave page ' + loadedNumber + ' without saving your changes?'
                         : (currentMode === 'reorder' && orderDirty ? 'Leave without saving the new page order?' : null);
-                    if (question && !confirm(question)) {
-                        form.querySelector('input[value="' + currentMode + '"]').checked = true;
-                        return;
-                    }
-                    currentMode = mode();
-                    showMode();
-                    if (currentMode === 'edit') startEdit(Math.min(Math.max(cameFrom() - 1, 1), last));
-                    else if (currentMode === 'reorder') startReorder();
-                    else startNew();
+                    askIf(question, question).then(function (ok) {
+                        if (!ok) {
+                            const back = form.querySelector('input[value="' + currentMode + '"]');
+                            back.checked = true;
+                            back.focus();
+                            return;
+                        }
+                        currentMode = mode();
+                        showMode();
+                        if (currentMode === 'edit') startEdit(Math.min(Math.max(cameFrom() - 1, 1), last));
+                        else if (currentMode === 'reorder') startReorder();
+                        else startNew();
+                    });
                     return;
                 }
                 if (e.target.id === 'pageNumber' && mode() === 'edit') {
@@ -984,20 +1065,28 @@
             $('saveBtn').addEventListener('click', save);
             $('resetBtn').addEventListener('click', function () {
                 if (mode() === 'edit') {
-                    if (loadedNumber !== null && confirm('Undo all changes and reload page ' + loadedNumber + '?')) {
+                    if (loadedNumber === null) return;
+                    ask('Undo all changes and reload page ' + loadedNumber + '?').then(function (ok) {
+                        if (!ok) return;
                         dirty = false;
                         loadPage(loadedNumber);
-                    }
-                } else if (confirm('Clear the form?')) {
-                    clearDraft();
-                    setSpec({ number: cameFrom(), lines: [] });
-                    setStatus('');
+                    });
+                } else {
+                    ask('Clear the form?').then(function (ok) {
+                        if (!ok) return;
+                        clearDraft();
+                        setSpec({ number: cameFrom(), lines: [] });
+                        setStatus('');
+                    });
                 }
             });
             $('exitBtn').addEventListener('click', function () {
-                if (((dirty && mode() === 'edit') || (mode() === 'reorder' && orderDirty)) && !confirm('Leave without saving?')) return;
-                if (document.referrer && history.length > 1) history.back();
-                else location.href = 'index.html';
+                askIf((dirty && mode() === 'edit') || (mode() === 'reorder' && orderDirty), 'Leave without saving?')
+                    .then(function (ok) {
+                        if (!ok) return;
+                        if (document.referrer && history.length > 1) history.back();
+                        else location.href = 'index.html';
+                    });
             });
 
             // ---------- Start (builder.html?at=N = new page / builder.html?edit=N = edit page N) ----------
