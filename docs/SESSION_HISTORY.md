@@ -138,6 +138,15 @@ Session ID: 6f5aa24e-4d19-443e-96a9-19f052c264c5 (transcript: `docs\sessions\202
 - Files: app\images.py, app\page_builder.py, app\server.py, site\builder.html, site\css\motivate.css,
   tests\test_site.py, requirements.txt, assets\MOTIVATE_info_page.docx, site\info.html, CLAUDE.md, NOTES.
 
+**Follow-up 13 - website publish failure email (2026-12-20)**
+- JR received a GitHub "Run failed: Publish website" email for 48fe2fa (12/17 8:11 AM EDT). Confirmed genuine
+  through the GitHub API: the deploy-pages step found no "github-pages" artifact when two builder pushes came
+  45 s apart. The next run (38af352) and the latest (d8fa352) succeeded, so the site was already up to date.
+  Same failure 4 times on 11/24 during quick saves.
+- Decision (JR): concurrency cancel-in-progress false (a new publish waits instead of colliding); actions updated
+  to Node 24 versions: checkout v7, configure-pages v6, upload-pages-artifact v5, deploy-pages v5.
+- Files: .github\workflows\pages.yml, docs\SESSION_HISTORY.md.
+
 **Open items**
 - Tests and shortcut launch: awaiting JR's authorization
 - Possible spelling fixes in original text (LOOSER, SUNK CURSE, wishfull, trimmming, shotting, lossing) - not changed
