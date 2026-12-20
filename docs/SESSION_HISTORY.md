@@ -149,6 +149,9 @@ Session ID: 6f5aa24e-4d19-443e-96a9-19f052c264c5 (transcript: `docs\sessions\202
 - Added MOTIVATE WEB.lnk (icon M_green.ico; MOTIVATE LOCAL.lnk keeps M_blue.ico): explorer.exe opens
   https://jeromecharlesrenard-collab.github.io/motivate_webpage/index.html in the default browser.
   *.lnk files are git-ignored (not on GitHub). CLAUDE.md folder list updated (both shortcuts).
+- Tab icon: local and web tabs both showed the green "$" icon. Now site\icons\M_blue.ico (local) and
+  M_green.ico (github.io), chosen by a one-line script after the favicon link. Updated in all site pages,
+  app\info_template.html (info.html rebuilt), and page_builder.FAVICON (new / saved pages).
 
 **Open items**
 - Tests and shortcut launch: awaiting JR's authorization

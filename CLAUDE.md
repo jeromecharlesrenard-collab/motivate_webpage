@@ -34,6 +34,7 @@ motivate_webpage\
     13_patience.html       developed from page 2 line "BE PATIENT - FOCUSED AND DISCIPLINED"
     14_page_14 .. 16_page_16.html   placeholders (marked <!-- placeholder -->)
     img\                   pictures used by Image lines (kept when removed from a page)
+    icons\                 tab icons: M_blue.ico (local server), M_green.ico (website, github.io)
     css\motivate.css       shared look (fonts, colors, menu, page indicator, arrows, A / I buttons)
     js\nav.js              shared navigation; PAGES list (PAGES-BEGIN/END, one JSON object per
                            line) = single source of truth, rewritten by the page builder
@@ -82,6 +83,8 @@ motivate_webpage\
   everything else is escaped (clean_text / editable_text). Max 20 lines per page.
 - Builder units are rem; fonts, font types, and alignments are whitelisted in app\page_builder.py.
 - Builder POSTs are accepted only with Host/Origin = 127.0.0.1/localhost:<port> and a JSON body.
+- Tab icon (favicon): page_builder.FAVICON line in every page head: blue M locally, a script switches it
+  to the green M on github.io (same colors as the MOTIVATE LOCAL / WEB shortcuts).
 - Look & feel: white background, Arial Black / Arial, colors #083a5e navy, #0070c0 blue,
   #ff0000 red, #00b050 green; rem-based fluid font sizes.
 - Navigation: hamburger menu ("N - NAME", current page gray band), ◄ ► wrap around, Left/Right arrow keys, Esc closes menu.
