@@ -175,7 +175,8 @@ Session ID: 6f5aa24e-4d19-443e-96a9-19f052c264c5 (transcript: `docs\sessions\202
 - JR's first SAVE ORDER (10:27 EDT): LAST CHANCE -> page 1, KEY POINTS 2, MARATHON 3; its auto upload also
   pushed the Reorder Pages code (git add -A). Tests run (JR): 86 passed, 1 failed - test_load_original_page_styles
   assumed KEY POINTS = page 1; now finds it by name. 87 passed.
-- Note: site_backup_*.zip in assets\archives\saved are tracked and pushed to the public repo (since before today).
+- Backups (JR): assets\archives\saved\ added to .gitignore and removed from git (files kept on the PC);
+  the 26 zips already pushed stay in the GitHub history (removing them would need a history rewrite).
 
 **Open items**
 - Tests and shortcut launch: awaiting JR's authorization

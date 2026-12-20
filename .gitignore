@@ -13,6 +13,9 @@ site/_preview.html
 # Old archive versions (not published)
 assets/archives/*.html
 
+# Site backups made before every builder CREATE / SAVE / SAVE ORDER (kept on this PC only)
+assets/archives/saved/
+
 # Windows shortcut (machine-specific paths)
 *.lnk
 
