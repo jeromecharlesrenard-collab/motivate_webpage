@@ -26,3 +26,7 @@ desktop.ini
 
 # Private notes, never uploaded
 assets/GITHUB Info.docx
+
+# Raw Claude session transcripts: kept on this PC only, never uploaded (removed from history 2026-12-25)
+docs/sessions/
+*.jsonl

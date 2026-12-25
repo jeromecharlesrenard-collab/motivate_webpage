@@ -43,7 +43,7 @@ motivate_webpage\
                            MOTIVATE.ico, MOTIVATE_info_page.docx (info page master copy: 14 pt bold
                            paragraph = title, 12 pt bold = sub-title, List Bullet = bullet), archives\ (old versions; *.html not on GitHub)
   assets\archives\saved\   site_backup_*.zip (before every CREATE / SAVE / SAVE ORDER; git-ignored, PC only)
-  docs\                    MOTIVATE NOTES.md, SESSION_HISTORY.md, sessions\ (raw transcripts)
+  docs\                    MOTIVATE NOTES.md, SESSION_HISTORY.md, sessions\ (raw transcripts - PC only, git-ignored, never uploaded)
   logs\app.log             rotating log (1 MB x 5), EDT timestamps
   tests\test_site.py       pytest: page list, links, balanced markup, launcher logic
   config.json              log_level, start_page
