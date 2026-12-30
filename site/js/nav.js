@@ -24,7 +24,8 @@
         {"id": "11", "file": "11_principles.html", "label": "Principles", "title": "JR11"},
         {"id": "12", "file": "12_patience.html", "label": "Patience", "title": "JR12"},
         {"id": "13", "file": "13_time_table.html", "label": "TIME TABLE", "title": "JR13"},
-        {"id": "14", "file": "14_page_14.html", "label": "Page 14", "title": "JR14"}
+        {"id": "14", "file": "14_page_14.html", "label": "Page 14", "title": "JR14"},
+        {"id": "15", "file": "15_people.html", "label": "PEOPLE", "title": "JR15"}
     ];
     // PAGES-END
     window.MOTIVATE_PAGES = PAGES;
